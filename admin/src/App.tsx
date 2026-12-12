@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import * as Icons from 'lucide-react';
 import {
   Lock,
   Unlock,
@@ -35,37 +34,13 @@ import {
   Command,
   LayoutGrid
 } from 'lucide-react';
-import { EducationItem, SkillCategory, ExperienceItem, ProjectItem } from '../../src/types';
-
-const POPULAR_SKILL_ICONS = [
-  'FileCode2', 'Database', 'Coffee', 'BarChart3', 'FileSpreadsheet', 'PieChart', 
-  'Workflow', 'Zap', 'CheckCircle2', 'ShieldCheck', 'SearchCheck', 'GitBranch', 
-  'Github', 'Layers', 'Briefcase', 'TrendingUp', 'Terminal', 'Cpu', 'Code', 
-  'Flame', 'Server', 'Globe', 'Sliders', 'User', 'Lock', 'Box', 'Boxes', 
-  'FileJson', 'Binary', 'Compass', 'Activity', 'Cloud', 'Layout', 'Smartphone', 
-  'Sparkles', 'Wrench', 'Settings', 'FolderGit2', 'BookOpen', 'Award'
-];
-
-interface PortfolioData {
-  personalInfo: {
-    name: string;
-    title: string;
-    shortBio: string;
-    fullAbout: string;
-    highlights: { label: string; value: string }[];
-    socials: {
-      github: string;
-      linkedin: string;
-      twitter: string;
-      email: string;
-      telegram: string;
-    };
-  };
-  educationData: EducationItem[];
-  skillsCategories: SkillCategory[];
-  experienceData: ExperienceItem[];
-  projectsData: ProjectItem[];
-}
+import type { EducationItem, PortfolioData, SkillCategory, ExperienceItem, ProjectItem } from '../../src/types';
+import { iconNames as POPULAR_SKILL_ICONS } from '../../src/data/iconNames';
+import { skillIcon } from '../../src/data/skillIcons';
+import { isPortfolio, isSnapshot, portfolioIssue } from '../../src/data/schema';
+import { portfolioPublishChannel, siteSettings } from '../../src/data/siteSettings';
+import { AssetField } from './AssetField';
+import { SiteSettingsEditor, TextField, type SettingsTab, type UpdateSettings } from './SiteSettingsEditor';
 
 const DEFAULT_PORTFOLIO_DATA: PortfolioData = {
   personalInfo: {
@@ -82,6 +57,19 @@ const DEFAULT_PORTFOLIO_DATA: PortfolioData = {
   projectsData: []
 };
 
+async function loadPublishedPortfolio(signal: AbortSignal) {
+  const response = await fetch('/api/portfolio', { signal });
+  const data: unknown = await response.json();
+  const revision = response.headers.get('ETag')?.match(/^"([\da-f]{64})"$/)?.[1];
+  if (!response.ok || !revision || !isPortfolio(data)) throw new Error('Failed to load portfolio data.');
+  return { data, revision };
+}
+
+function requestError(result: unknown, fallback: string) {
+  return result && typeof result === 'object' && 'error' in result && typeof result.error === 'string'
+    ? result.error : fallback;
+}
+
 export default function App() {
   const [passcode, setPasscode] = useState<string>('');
   const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
@@ -89,11 +77,12 @@ export default function App() {
   
   const [data, setData] = useState<PortfolioData>(DEFAULT_PORTFOLIO_DATA);
   const [originalData, setOriginalData] = useState<PortfolioData>(DEFAULT_PORTFOLIO_DATA);
+  const [revision, setRevision] = useState('');
   const [loading, setLoading] = useState<boolean>(true);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
   
-  const [activeTab, setActiveTab] = useState<'info' | 'skills' | 'education' | 'experience' | 'projects'>('info');
+  const [activeTab, setActiveTab] = useState<'info' | 'skills' | 'education' | 'experience' | 'projects' | SettingsTab>('info');
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
 
   const [showIconModal, setShowIconModal] = useState<boolean>(false);
@@ -114,40 +103,66 @@ export default function App() {
   };
 
   useEffect(() => {
-    const savedPasscode = localStorage.getItem('portfolio_admin_passcode');
-    if (savedPasscode) {
-      verifyPasscode(savedPasscode);
-    } else {
-      setLoading(false);
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+
+    async function restoreSession() {
+      try {
+        const response = await fetch('/api/session', { signal });
+        const status = await response.json();
+        if (!response.ok) throw new Error(requestError(status, 'Failed to restore the session.'));
+        if (status.authorized !== true) return;
+        const snapshot = await loadPublishedPortfolio(signal);
+        if (controller.signal.aborted) return;
+        setData(snapshot.data);
+        setOriginalData(structuredClone(snapshot.data));
+        setRevision(snapshot.revision);
+        setIsAuthorized(true);
+      } catch (error) {
+        if (!controller.signal.aborted) setAuthError(error instanceof Error ? error.message : 'Connection failed.');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }
+
+    try { localStorage.removeItem('portfolio_admin_passcode'); } catch { /* Old credentials may not be accessible. */ }
+    void restoreSession();
+    return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (saveStatus !== 'saved') return;
+    const timer = window.setTimeout(() => setSaveStatus('idle'), 3000);
+    return () => window.clearTimeout(timer);
+  }, [saveStatus]);
+
   const isDirty = JSON.stringify(data) !== JSON.stringify(originalData);
+  const removedCategories = originalData.skillsCategories.filter(category =>
+    !data.skillsCategories.some(draftCategory => draftCategory.id === category.id)
+  );
 
   const verifyPasscode = async (code: string) => {
     setLoading(true);
     setAuthError('');
+    const signal = AbortSignal.timeout(15000);
     try {
-      const res = await fetch('/api/portfolio', {
-        headers: {
-          'Authorization': `Bearer ${code}`
-        }
+      const response = await fetch('/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: code }),
+        signal,
       });
-      if (res.ok) {
-        const portfolioData = await res.json();
-        setData(portfolioData);
-        setOriginalData(JSON.parse(JSON.stringify(portfolioData)));
-        localStorage.setItem('portfolio_admin_passcode', code);
-        setPasscode(code);
-        setIsAuthorized(true);
-      } else {
-        setAuthError('Invalid passcode. Access denied.');
-        localStorage.removeItem('portfolio_admin_passcode');
-        setIsAuthorized(false);
-      }
-    } catch (err) {
-      setAuthError('Connection failed. Server might be offline.');
+      const result: unknown = await response.json();
+      if (!response.ok) throw new Error(requestError(result, 'Invalid passcode. Access denied.'));
+      const snapshot = await loadPublishedPortfolio(signal);
+      setData(snapshot.data);
+      setOriginalData(structuredClone(snapshot.data));
+      setRevision(snapshot.revision);
+      setIsAuthorized(true);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Connection failed. Server might be offline.');
     } finally {
+      setPasscode('');
       setLoading(false);
     }
   };
@@ -159,36 +174,52 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('portfolio_admin_passcode');
-    setPasscode('');
-    setIsAuthorized(false);
-    setData(DEFAULT_PORTFOLIO_DATA);
-    setOriginalData(DEFAULT_PORTFOLIO_DATA);
+  const handleLogout = async () => {
+    try {
+      const response = await fetch('/api/session', { method: 'DELETE', signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error('Failed to sign out.');
+      setIsAuthorized(false);
+      setData(DEFAULT_PORTFOLIO_DATA);
+      setOriginalData(DEFAULT_PORTFOLIO_DATA);
+      setRevision('');
+      setSaveStatus('idle');
+    } catch {
+      setErrorMessage('Failed to sign out. Please try again.');
+      setSaveStatus('failed');
+    }
   };
 
   const saveChanges = async () => {
     if (saveStatus === 'saving') return;
+    const issue = portfolioIssue(data);
+    if (issue) {
+      setErrorMessage(issue);
+      setSaveStatus('failed');
+      return;
+    }
+
     setSaveStatus('saving');
     setErrorMessage('');
     
     try {
       const res = await fetch('/api/portfolio', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${passcode}`
-        },
-        body: JSON.stringify(data)
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data, revision }),
+        signal: AbortSignal.timeout(15000),
       });
-      
-      if (res.ok) {
-        setOriginalData(JSON.parse(JSON.stringify(data)));
+      const result: unknown = await res.json();
+      if (res.ok && isSnapshot(result)) {
+        setOriginalData(result.data);
+        setRevision(result.revision);
         setSaveStatus('saved');
-        setTimeout(() => setSaveStatus('idle'), 3000);
+        if (typeof BroadcastChannel === 'function') {
+          const updates = new BroadcastChannel(portfolioPublishChannel);
+          updates.postMessage(result.revision);
+          updates.close();
+        }
       } else {
-        const errorData = await res.json();
-        setErrorMessage(errorData.error || 'Failed to save changes.');
+        setErrorMessage(requestError(result, 'Failed to save changes.'));
         setSaveStatus('failed');
       }
     } catch (err) {
@@ -196,6 +227,8 @@ export default function App() {
       setSaveStatus('failed');
     }
   };
+
+  const updateSite: UpdateSettings = update => setData(previous => ({ ...previous, site: update(siteSettings(previous)) }));
 
   const updatePersonalInfo = (field: string, value: any) => {
     setData(prev => ({
@@ -531,7 +564,9 @@ export default function App() {
               <div className="relative">
                 <input
                   type="password"
-                  placeholder="Enter passcode (e.g. admin)"
+                  placeholder="Enter passcode"
+                  aria-label="Passcode"
+                  autoComplete="current-password"
                   value={passcode}
                   onChange={(e) => setPasscode(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 rounded-2xl py-3.5 pl-5 pr-5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-all shadow-sm font-medium"
@@ -567,9 +602,12 @@ export default function App() {
       <div className="absolute bottom-0 right-1/4 w-[600px] h-[350px] bg-sky-100/60 rounded-full blur-[160px] pointer-events-none"></div>
 
       {/* Floating White Header Bar */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200/90 px-6 py-4 shadow-sm">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/90 px-4 py-3 shadow-sm sm:px-6 sm:py-4">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <a href="/" target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-500">
+              View published site <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
             <div className="w-3 h-3 rounded-full bg-indigo-600 animate-ping shadow-[0_0_10px_#4f46e5]"></div>
             <h1 className="text-lg font-black tracking-widest bg-gradient-to-r from-slate-900 via-indigo-950 to-indigo-700 bg-clip-text text-transparent uppercase">
               {data.personalInfo.name || 'PORTFOLIO'} STUDIO
@@ -626,25 +664,31 @@ export default function App() {
             </button>
           </div>
         </div>
+        {saveStatus === 'failed' && <p className="mx-auto mt-2 max-w-6xl text-sm text-rose-700" role="alert">{errorMessage}</p>}
       </header>
 
       <div className="max-w-6xl mx-auto w-full flex-1 flex flex-col md:flex-row gap-6 p-6 relative z-10">
         
         {/* Sidebar Nav Tabs */}
         <nav className="md:w-56 flex flex-row md:flex-col gap-2 shrink-0 overflow-x-auto md:overflow-visible pb-3 md:pb-0">
-          {[
+          {([
             { id: 'info', label: 'Personal Info', icon: User },
+            { id: 'site-layout', label: 'Page layout', icon: LayoutGrid },
+            { id: 'appearance', label: 'Design & 3D', icon: Sliders },
+            { id: 'contact-settings', label: 'Contact form', icon: Share2 },
+            { id: 'seo', label: 'SEO & sharing', icon: Globe },
             { id: 'skills', label: 'Skills categories', icon: Zap },
             { id: 'education', label: 'Education', icon: BookOpen },
             { id: 'experience', label: 'Experience', icon: Award },
             { id: 'projects', label: 'Projects builder', icon: FolderGit2 }
-          ].map(tab => {
+          ] as const).map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => setActiveTab(tab.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl text-xs font-bold uppercase tracking-wider text-left transition-all shrink-0 cursor-pointer ${
                   isActive
                     ? 'bg-white border-2 border-indigo-600 text-indigo-700 font-black shadow-md shadow-indigo-500/10'
@@ -659,7 +703,9 @@ export default function App() {
         </nav>
 
         {/* Tab Editor Main Container */}
-        <main className="flex-1 bg-white/90 border border-slate-200/90 rounded-3xl p-6 md:p-8 backdrop-blur-xl shadow-xl shadow-slate-200/60 min-h-[500px]">
+        <main className="min-w-0 flex-1 bg-white/90 border border-slate-200/90 rounded-3xl p-4 sm:p-6 md:p-8 backdrop-blur-xl shadow-xl shadow-slate-200/60 min-h-[500px]">
+          {(activeTab === 'site-layout' || activeTab === 'appearance' || activeTab === 'contact-settings' || activeTab === 'seo') &&
+            <SiteSettingsEditor key={activeTab} tab={activeTab} data={data} update={updateSite} />}
           
           {/* TAB 1: PERSONAL INFO */}
           {activeTab === 'info' && (
@@ -684,8 +730,9 @@ export default function App() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Professional Title</label>
+                  <label htmlFor="professional-title" className="text-xs font-bold text-slate-700 uppercase tracking-wider">Professional Title</label>
                   <input
+                    id="professional-title"
                     type="text"
                     value={data.personalInfo.title}
                     onChange={(e) => updatePersonalInfo('title', e.target.value)}
@@ -715,6 +762,11 @@ export default function App() {
               </div>
 
               {/* Social Channels */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <TextField label="Availability" value={data.personalInfo.availability ?? ''} onChange={value => updatePersonalInfo('availability', value)} />
+                <TextField label="Résumé URL" value={data.personalInfo.resumeUrl ?? ''} max={2048}
+                  onChange={value => updatePersonalInfo('resumeUrl', value)} note="Enter a public PDF URL or /jagath-r-resume.pdf." />
+              </div>
               <div className="border-t border-slate-200 pt-6 space-y-4">
                 <h4 className="text-xs font-bold uppercase tracking-widest text-indigo-600 flex items-center gap-1.5">
                   <Share2 className="w-4 h-4" />
@@ -795,7 +847,7 @@ export default function App() {
           {/* TAB 2: SKILLS CATEGORIES */}
           {activeTab === 'skills' && (
             <div className="space-y-6">
-              <div className="border-b border-slate-200 pb-4 flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
                 <div>
                   <h3 className="text-lg font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
                     <Zap className="w-5 h-5 text-indigo-600" />
@@ -824,6 +876,12 @@ export default function App() {
                 </div>
               </div>
 
+              {removedCategories.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
+                  Use <strong>Save Changes</strong> to remove {removedCategories.map(category => category.category).join(', ')} from the portfolio at {window.location.host}.
+                </div>
+              )}
+
               <div className="space-y-4">
                 {data.skillsCategories.map((category) => {
                   const isExpanded = Boolean(expandedCategories[category.id]);
@@ -831,13 +889,13 @@ export default function App() {
                     <div key={category.id} className="border border-slate-200 bg-slate-50/70 rounded-2xl overflow-hidden transition-all shadow-sm">
                       
                       {/* Accordion Header */}
-                      <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-slate-200">
-                        <div className="flex-1 flex items-center gap-3 pr-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 sm:px-5">
+                        <div className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-0">
                           <input
                             type="text"
                             value={category.category}
                             onChange={(e) => handleUpdateSkillCategoryName(category.id, e.target.value)}
-                            className="w-full flex-1 min-w-[240px] max-w-xl bg-transparent border-b-2 border-transparent focus:border-indigo-600 text-sm sm:text-base font-black text-slate-900 uppercase focus:outline-none py-1 px-2 tracking-wider"
+                            className="w-full min-w-0 flex-1 max-w-xl bg-transparent border-b-2 border-transparent focus:border-indigo-600 text-sm sm:text-base font-black text-slate-900 uppercase focus:outline-none py-1 px-2 tracking-wider"
                           />
                         </div>
                         <div className="flex items-center gap-2">
@@ -853,6 +911,7 @@ export default function App() {
                             onClick={() => handleDeleteSkillCategory(category.id)}
                             className="p-2 rounded-xl border border-rose-200 text-rose-600 hover:text-white hover:bg-rose-600 transition-all cursor-pointer shadow-sm"
                             title="Delete category"
+                            aria-label={`Delete ${category.category} category`}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1282,16 +1341,9 @@ export default function App() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <label className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Local Static Image Link</label>
-                        <input
-                          type="text"
-                          value={item.image}
-                          placeholder="e.g. /images/sales_dashboard.jpg"
-                          onChange={(e) => handleUpdateProject(idx, 'image', e.target.value)}
-                          className="w-full bg-white border border-slate-300 focus:border-indigo-600 rounded-xl px-4 py-2.5 text-xs text-slate-900 focus:outline-none font-mono shadow-sm"
-                        />
-                      </div>
+                      <AssetField label="Project image URL" value={item.image} onChange={image => setData(previous => ({
+                        ...previous, projectsData: previous.projectsData.map(project => project.id === item.id ? { ...project, image } : project),
+                      }))} />
                       <div className="space-y-1.5">
                         <label className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Tags / Stack (comma-separated)</label>
                         <input
@@ -1336,6 +1388,17 @@ export default function App() {
                         onChange={(e) => handleUpdateProject(idx, 'description', e.target.value)}
                         className="w-full bg-white border border-slate-300 focus:border-indigo-600 rounded-xl px-4 py-2.5 text-xs text-slate-900 focus:outline-none resize-y shadow-sm"
                       />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <TextField label="Project image alt text" value={item.imageAlt ?? ''} onChange={value => handleUpdateProject(idx, 'imageAlt', value)} />
+                      <TextField label="Project metric note" value={item.metricNote ?? ''} max={8000} onChange={value => handleUpdateProject(idx, 'metricNote', value)} />
+                      <TextField label="Project contribution" value={item.contribution ?? ''} max={8000} lines={2} onChange={value => handleUpdateProject(idx, 'contribution', value)} />
+                      <label className="flex items-center gap-2 self-start text-sm font-semibold text-slate-800">
+                        <input type="checkbox" className="size-4 accent-indigo-600" checked={Boolean(item.featured)}
+                          onChange={event => handleUpdateProject(idx, 'featured', event.target.checked)} />
+                        Feature this project
+                      </label>
                     </div>
 
                     <div className="space-y-4">
@@ -1513,7 +1576,7 @@ export default function App() {
             <div className="p-6 overflow-y-auto flex-1">
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 {POPULAR_SKILL_ICONS.filter(name => name.toLowerCase().includes(iconSearch.toLowerCase())).map((iconName) => {
-                  const IconComp = (Icons as any)[iconName] || HelpCircle;
+                  const IconComp = skillIcon(iconName);
                   return (
                     <button
                       key={iconName}

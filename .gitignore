@@ -2,6 +2,10 @@ node_modules/
 build/
 dist/
 dist-admin/
+dist-portfolio/
+.portfolio-state/
+playwright-report/
+test-results/
 coverage/
 .DS_Store
 *.log

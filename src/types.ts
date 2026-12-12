@@ -1,3 +1,5 @@
+import type { SiteSettings } from './data/siteSettings';
+
 export interface EducationItem {
   id: string;
   degree: string;
@@ -38,6 +40,10 @@ export interface ProjectItem {
   subtitle: string;
   tags: string[];
   image: string;
+  imageAlt?: string;
+  featured?: boolean;
+  contribution?: string;
+  metricNote?: string;
   description: string;
   fullDetails: {
     overview: string;
@@ -47,4 +53,27 @@ export interface ProjectItem {
   };
   demoUrl?: string;
   githubUrl?: string;
+}
+
+export interface PortfolioData {
+  personalInfo: {
+    name: string;
+    title: string;
+    shortBio: string;
+    fullAbout: string;
+    highlights: { label: string; value: string }[];
+    socials: Record<'github' | 'linkedin' | 'twitter' | 'email' | 'telegram', string>;
+    resumeUrl?: string;
+    availability?: string;
+  };
+  educationData: EducationItem[];
+  skillsCategories: SkillCategory[];
+  experienceData: ExperienceItem[];
+  projectsData: ProjectItem[];
+  site?: SiteSettings;
+}
+
+export interface PortfolioSnapshot {
+  data: PortfolioData;
+  revision: string;
 }

@@ -1,84 +1,49 @@
-import React from 'react';
-import { ArrowDown } from 'lucide-react';
-import { HERO_BG_IMAGE } from '../data/portfolioData';
+import { ArrowDown, ArrowRight } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
+import { SkillsOrbit } from './SkillsOrbit';
+import { visibleHref } from '../data/siteSettings';
+import { publicLink } from '../data/schema';
 
-export const Hero: React.FC = () => {
-  const { personalInfo } = usePortfolio();
-  const scrollToSection = (id: string) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+export function Hero() {
+  const { personalInfo, skillsCategories, site } = usePortfolio();
+  const { hero } = site;
+  const hasVisual = hero.showOrbit || hero.media.mode !== 'off';
+  const primary = visibleHref(hero.primaryHref, site);
+  const secondary = visibleHref(hero.secondaryHref, site);
+  const resume = publicLink(personalInfo.resumeUrl, true);
+  const kicker = hero.eyebrow || personalInfo.title.replace(/\s*\|\s*/g, ' · ');
+  const workLabel = <>{hero.primaryLabel} <span className="arrow-disc"><ArrowRight size={14} aria-hidden="true" /></span></>;
 
   return (
-    <section className="relative min-h-screen flex flex-col items-center justify-center pt-28 pb-16 px-4 overflow-hidden bg-slate-950">
-      {/* Background Cyber Globe Graphic */}
-      <div className="absolute inset-0 z-0 opacity-40 mix-blend-screen pointer-events-none">
-        <img
-          src={HERO_BG_IMAGE}
-          alt="Cyber Globe Wireframe Background"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center scale-105 animate-pulse"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/70 via-slate-950/40 to-slate-950"></div>
+    <section className={hasVisual ? 'portfolio-hero' : 'portfolio-hero no-hero-visual'} aria-labelledby="hero-title">
+      {hero.showOutline && <div className="hero-outline" aria-hidden="true">{personalInfo.name}</div>}
+      <div className="hero-frame" aria-hidden="true"><i /><i /><i /><i /></div>
+      {hasVisual && <SkillsOrbit categories={skillsCategories} settings={hero} />}
+
+      <div className="portfolio-wrap hero-copy">
+        {kicker && <p className="hero-kicker portfolio-mono"><span aria-hidden="true" />{kicker}</p>}
+        <h1 id="hero-title">{hero.introduction && `${hero.introduction} `}<em>{personalInfo.name}</em></h1>
+        {personalInfo.shortBio && <p className="hero-intro">{personalInfo.shortBio}</p>}
+        {((primary && hero.primaryLabel) || (secondary && hero.secondaryLabel)) && <div className="hero-actions">
+          {primary && hero.primaryLabel && (primary.startsWith('#')
+            ? <button className="portfolio-button is-primary" type="button" onClick={() => document.getElementById(primary.slice(1))?.scrollIntoView()}>{workLabel}</button>
+            : <a className="portfolio-button is-primary" href={primary}>{workLabel}</a>)}
+          {secondary && hero.secondaryLabel && <a className="portfolio-button" href={secondary}>{hero.secondaryLabel}</a>}
+        </div>}
+        {hero.showHighlights && personalInfo.highlights.length > 0 && (
+          <dl className="hero-metrics">
+            {personalInfo.highlights.slice(0, 3).map(({ label, value }) => (
+              <div key={label}><dt className="portfolio-mono">{label}</dt><dd>{value}</dd></div>
+            ))}
+          </dl>
+        )}
+        {personalInfo.availability && <p className="hero-availability portfolio-mono">{personalInfo.availability}</p>}
       </div>
 
-      {/* Cyber Particle Grid Canvas Overlay */}
-      <div className="absolute inset-0 z-0 bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.12)_0,transparent_65%)] pointer-events-none"></div>
-
-      {/* Main Content Box */}
-      <div className="relative z-10 max-w-4xl mx-auto text-center flex flex-col items-center space-y-8 mt-10">
-        {/* Glow Tag */}
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-950/70 border border-cyan-500/40 text-cyan-300 text-xs sm:text-sm font-semibold tracking-wider shadow-[0_0_15px_rgba(6,182,212,0.3)] animate-fadeIn">
-          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
-          <span>AVAILABLE FOR ROLES & AUTOMATION PROJECTS</span>
-        </div>
-
-        {/* Headline */}
-        <div className="space-y-3">
-          <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-extrabold tracking-tight text-white drop-shadow-[0_0_25px_rgba(255,255,255,0.3)]">
-            HI, I&apos;M{' '}
-            <span className="bg-gradient-to-r from-white via-cyan-200 to-cyan-400 bg-clip-text text-transparent drop-shadow-[0_0_35px_rgba(6,182,212,0.8)]">
-              {personalInfo.name}
-            </span>
-          </h1>
-          <p className="text-base sm:text-xl md:text-2xl font-bold tracking-widest text-cyan-300/90 uppercase">
-            {personalInfo.title}
-          </p>
-        </div>
-
-        {/* Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-          {/* View My Work */}
-          <button
-            onClick={() => scrollToSection('projects')}
-            className="px-7 py-3.5 rounded-full text-xs sm:text-sm font-bold tracking-wider text-slate-950 bg-gradient-to-r from-cyan-400 to-teal-300 hover:from-cyan-300 hover:to-teal-200 transition-all duration-300 shadow-[0_0_20px_rgba(6,182,212,0.6)] hover:shadow-[0_0_30px_rgba(6,182,212,0.9)] hover:scale-105 active:scale-95"
-          >
-            VIEW MY WORK
-          </button>
-
-          {/* Contact Me */}
-          <button
-            onClick={() => scrollToSection('contact')}
-            className="px-7 py-3.5 rounded-full text-xs sm:text-sm font-bold tracking-wider text-cyan-300 bg-slate-900/80 border border-cyan-500/50 hover:bg-cyan-950/60 hover:border-cyan-400 transition-all duration-300 shadow-[0_0_15px_rgba(6,182,212,0.2)] hover:shadow-[0_0_25px_rgba(6,182,212,0.5)] hover:scale-105 active:scale-95"
-          >
-            CONTACT ME
-          </button>
-        </div>
-      </div>
-
-      {/* Down Arrow Indicator */}
-      <div className="absolute bottom-6 z-10 flex flex-col items-center animate-bounce">
-        <button
-          onClick={() => scrollToSection('about')}
-          className="text-cyan-400/80 hover:text-cyan-300 transition-colors"
-          aria-label="Scroll to About Section"
-        >
-          <ArrowDown className="w-6 h-6" />
-        </button>
-      </div>
+      {((site.sections.about.visible && hero.aboutLabel) || (resume && hero.resumeLabel)) && <div className="portfolio-wrap hero-footline">
+        {site.sections.about.visible && hero.aboutLabel && <a href="#about" className="portfolio-mono"><ArrowDown size={14} aria-hidden="true" />{hero.aboutLabel}</a>}
+        {resume && hero.resumeLabel && <a href={resume} className="portfolio-mono">{hero.resumeLabel} <ArrowRight size={14} aria-hidden="true" /></a>}
+      </div>}
     </section>
   );
-};
+}
