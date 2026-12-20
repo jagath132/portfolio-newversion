@@ -2,8 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import seed from '../data/portfolio.json' with { type: 'json' };
-import { isPortfolio, isSnapshot } from '../src/data/schema';
-import type { PortfolioData, PortfolioSnapshot } from '../src/types';
+import { isPortfolio, isSnapshot } from '../src/data/schema.js';
+import type { PortfolioData, PortfolioSnapshot } from '../src/types.js';
 
 function hash(value: string | Buffer) {
   return createHash('sha256').update(value).digest('hex');

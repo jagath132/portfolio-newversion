@@ -21,8 +21,21 @@ For a loopback-only development server, `PORTFOLIO_LOCAL_ADMIN=1` in the local `
 ## Production
 
 - **Single Express server** — Run **npm run build** and **npm start** from the project directory. It serves the portfolio, **/admin**, and the API together. Use one process with persistent disk for file storage, or configure Redis when running multiple instances. Set **PORT** and **HOST** for the deployment. Behind HTTPS termination, set **TRUST_PROXY=1** only when the proxy controls the forwarded protocol header.
-- **Public Vercel project** — The root **vercel.json** builds the portfolio to **dist-portfolio** and includes the API functions. Set **PUBLIC_SITE_URL** to the full public origin to generate canonical URLs, social previews, and a sitemap. Build-time metadata comes from the seed case studies. Rebuild with updated seed data when adding or changing case study previews for crawlers.
-- **Standalone Vercel editor** — The editor builds independently to **dist-admin**. Deploy it with **vercel --local-config vercel-admin.json** against the editor project. Configure the same Redis URL, token, and **PORTFOLIO_STORAGE_PREFIX** in both projects so they share published content and images. Editor credentials are needed only where you intend to sign in.
+
+### Deploying both Vercel projects from GitHub
+
+Use the repository root (`./`) and the Vite preset for both projects so each includes the functions in `api/`. In each project's **Settings → Build and Deployment**, set the following overrides.
+
+| Project | Build Command | Output Directory |
+| --- | --- | --- |
+| Public portfolio | `npm run build:portfolio` | `dist-portfolio` |
+| Admin studio | `npm run build:admin` | `dist-admin` |
+
+Keep the build command and output directory out of the shared `vercel.json`. Values there override both dashboards. The shared install command is `npm ci --include=dev`. With Vite defaults, `vercel-build` builds the public site into `dist`. The separate `vercel-admin.json` is for CLI deployments using `vercel --local-config vercel-admin.json`.
+
+Set `ADMIN_PASSCODE` (12 or more characters) and a separate random `ADMIN_SESSION_SECRET` (32 or more characters) on the admin project. Use the same Upstash database and `PORTFOLIO_STORAGE_PREFIX` (default `portfolio`) for both projects. Deploy both from the updated commit. The editor opens at the root of the admin domain.
+
+Set `PUBLIC_SITE_URL` to the portfolio origin for canonical URLs, social previews and a sitemap. The standalone editor uses this URL for **View published site** and defaults to `https://jagathrdev.vercel.app`. Rebuild the public site with updated seed data when changing previews for crawlers.
 
 For Vercel publishing, set **UPSTASH_REDIS_REST_URL** and **UPSTASH_REDIS_REST_TOKEN**. Keep these values server-side. Upstash documents the [Redis REST API](https://upstash.com/docs/redis/features/restapi). A single Express instance without Redis writes to **PORTFOLIO_STATE_DIR**, defaulting to **.portfolio-state**. The directory contains the published document and uploaded images. Back it up before migrating storage. **data/portfolio.json** remains the initial content and offline fallback.
 

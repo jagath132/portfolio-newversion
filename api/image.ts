@@ -1,6 +1,6 @@
-import { body, endpoint, HttpError, json, sameOrigin } from '../lib/http';
-import { requireAdmin } from '../lib/session';
-import { getImage, storeImage } from '../lib/storage';
+import { body, endpoint, HttpError, json, sameOrigin } from '../lib/http.js';
+import { requireAdmin } from '../lib/session.js';
+import { getImage, storeImage } from '../lib/storage.js';
 
 export default endpoint(['GET', 'POST'], async (req, res) => {
   if (req.method === 'GET') {

@@ -1,6 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { HttpError } from './http';
-import type { Request } from './http';
+import { HttpError, type Request } from './http.js';
 
 const cookie = 'portfolio_session';
 const lifetime = 60 * 60 * 4;

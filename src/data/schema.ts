@@ -1,6 +1,6 @@
-import type { PortfolioData, PortfolioSnapshot } from '../types';
-import { iconNames } from './iconNames';
-import { sectionIds } from './siteSettings';
+import type { PortfolioData, PortfolioSnapshot } from '../types.js';
+import { iconNames } from './iconNames.js';
+import { sectionIds } from './siteSettings.js';
 
 type Rule = (value: unknown, path: string) => string | undefined;
 

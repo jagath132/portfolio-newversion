@@ -1,4 +1,4 @@
-import type { PortfolioData } from '../types';
+import type { PortfolioData } from '../types.js';
 
 export const sectionIds = ['about', 'education', 'skills', 'experience', 'projects', 'contact'] as const;
 export type SectionId = (typeof sectionIds)[number];

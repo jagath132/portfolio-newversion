@@ -1,7 +1,7 @@
-import { body, clientAddress, endpoint, HttpError, json, sameOrigin } from '../lib/http';
-import { isRateLimited, readPortfolio } from '../lib/storage';
-import { siteSettings } from '../src/data/siteSettings';
-import { validEmail } from '../src/data/schema';
+import { body, clientAddress, endpoint, HttpError, json, sameOrigin } from '../lib/http.js';
+import { isRateLimited, readPortfolio } from '../lib/storage.js';
+import { siteSettings } from '../src/data/siteSettings.js';
+import { validEmail } from '../src/data/schema.js';
 import { createHash } from 'node:crypto';
 
 function trimmed(value: unknown) { return typeof value === 'string' ? value.trim() : ''; }

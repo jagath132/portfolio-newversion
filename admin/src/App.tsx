@@ -57,6 +57,8 @@ const DEFAULT_PORTFOLIO_DATA: PortfolioData = {
   projectsData: []
 };
 
+const publishedSite = new URL(import.meta.env.VITE_PUBLIC_SITE_URL || '/', window.location.origin);
+
 async function loadPublishedPortfolio(signal: AbortSignal) {
   const response = await fetch('/api/portfolio', { signal });
   const data: unknown = await response.json();
@@ -605,7 +607,7 @@ export default function App() {
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/90 px-4 py-3 shadow-sm sm:px-6 sm:py-4">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <a href="/" target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-500">
+            <a href={publishedSite.href} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-500">
               View published site <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
             <div className="w-3 h-3 rounded-full bg-indigo-600 animate-ping shadow-[0_0_10px_#4f46e5]"></div>
@@ -878,7 +880,7 @@ export default function App() {
 
               {removedCategories.length > 0 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
-                  Use <strong>Save Changes</strong> to remove {removedCategories.map(category => category.category).join(', ')} from the portfolio at {window.location.host}.
+                  Use <strong>Save Changes</strong> to remove {removedCategories.map(category => category.category).join(', ')} from the portfolio at {publishedSite.host}.
                 </div>
               )}
 

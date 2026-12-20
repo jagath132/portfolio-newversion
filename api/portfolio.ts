@@ -1,7 +1,7 @@
-import { body, endpoint, HttpError, json, sameOrigin } from '../lib/http';
-import { requireAdmin } from '../lib/session';
-import { publishPortfolio, readPortfolio } from '../lib/storage';
-import { isPortfolio, portfolioIssue } from '../src/data/schema';
+import { body, endpoint, HttpError, json, sameOrigin } from '../lib/http.js';
+import { requireAdmin } from '../lib/session.js';
+import { publishPortfolio, readPortfolio } from '../lib/storage.js';
+import { isPortfolio, portfolioIssue } from '../src/data/schema.js';
 
 export default endpoint(['GET', 'POST'], async (req, res) => {
   if (req.method === 'GET') {

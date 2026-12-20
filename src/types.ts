@@ -1,4 +1,4 @@
-import type { SiteSettings } from './data/siteSettings';
+import type { SiteSettings } from './data/siteSettings.js';
 
 export interface EducationItem {
   id: string;
