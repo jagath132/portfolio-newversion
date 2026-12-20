@@ -78,7 +78,7 @@ test('production startup, original portfolio and editor, contact feedback and sa
 
     await page.goto(origin + '/admin');
     await page.getByLabel('Username').fill('admin');
-    await page.getByLabel('Password').fill(passcode);
+    await page.getByLabel('Password', { exact: true }).fill(passcode);
     await page.getByRole('button', { name: 'UNLOCK DASHBOARD' }).click();
     const title = page.getByLabel('Professional Title');
     await title.fill('Published browser-test title');
