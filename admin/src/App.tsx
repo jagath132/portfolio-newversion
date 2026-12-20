@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   Lock,
-  Unlock,
   Save,
   Plus,
   Trash2,
@@ -32,7 +31,10 @@ import {
   ExternalLink,
   HelpCircle,
   Command,
-  LayoutGrid
+  LayoutGrid,
+  Eye,
+  EyeOff,
+  ArrowRight
 } from 'lucide-react';
 import type { EducationItem, PortfolioData, SkillCategory, ExperienceItem, ProjectItem } from '../../src/types';
 import { iconNames as POPULAR_SKILL_ICONS } from '../../src/data/iconNames';
@@ -73,9 +75,11 @@ function requestError(result: unknown, fallback: string) {
 }
 
 export default function App() {
-  const [passcode, setPasscode] = useState<string>('');
+  const [username, setUsername] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
   const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string>('');
+  const [showPassword, setShowPassword] = useState<boolean>(false);
   
   const [data, setData] = useState<PortfolioData>(DEFAULT_PORTFOLIO_DATA);
   const [originalData, setOriginalData] = useState<PortfolioData>(DEFAULT_PORTFOLIO_DATA);
@@ -143,7 +147,7 @@ export default function App() {
     !data.skillsCategories.some(draftCategory => draftCategory.id === category.id)
   );
 
-  const verifyPasscode = async (code: string) => {
+  const verifyLogin = async (enteredUsername: string, enteredPassword: string) => {
     setLoading(true);
     setAuthError('');
     const signal = AbortSignal.timeout(15000);
@@ -151,11 +155,11 @@ export default function App() {
       const response = await fetch('/api/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode: code }),
+        body: JSON.stringify({ username: enteredUsername, password: enteredPassword }),
         signal,
       });
       const result: unknown = await response.json();
-      if (!response.ok) throw new Error(requestError(result, 'Invalid passcode. Access denied.'));
+      if (!response.ok) throw new Error(requestError(result, 'Invalid username or password.'));
       const snapshot = await loadPublishedPortfolio(signal);
       setData(snapshot.data);
       setOriginalData(structuredClone(snapshot.data));
@@ -164,15 +168,15 @@ export default function App() {
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Connection failed. Server might be offline.');
     } finally {
-      setPasscode('');
+      setPassword('');
       setLoading(false);
     }
   };
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (passcode.trim()) {
-      verifyPasscode(passcode.trim());
+    if (username.trim() && password.trim()) {
+      verifyLogin(username.trim(), password);
     }
   };
 
@@ -534,65 +538,149 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center text-slate-800 font-sans">
-        <div className="relative flex items-center justify-center">
-          <div className="w-16 h-16 rounded-full border-4 border-slate-200 border-t-indigo-600 animate-spin"></div>
-          <Loader2 className="w-8 h-8 text-indigo-600 animate-spin absolute" />
+      <div className="min-h-screen bg-[#07111f] flex flex-col items-center justify-center px-6 text-white font-sans">
+        <div className="relative mb-6 flex items-center justify-center">
+          <div className="absolute h-20 w-20 rounded-full border border-cyan-400/20"></div>
+          <div className="h-14 w-14 rounded-2xl border border-white/10 bg-white/[0.06] flex items-center justify-center shadow-[0_20px_60px_rgba(34,211,238,0.12)]">
+            <Loader2 className="w-6 h-6 text-cyan-300 animate-spin" />
+          </div>
         </div>
-        <p className="text-xs font-extrabold tracking-widest text-indigo-600 mt-6 uppercase">Loading Control Studio...</p>
+        <p className="text-[11px] font-bold tracking-[0.28em] text-slate-300 uppercase">Opening your workspace</p>
       </div>
     );
   }
 
-  // PASSCODE AUTHENTICATION GATE (CLEAN LIGHT THEME)
+  // USERNAME AND PASSWORD AUTHENTICATION GATE
   if (!isAuthorized) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex items-center justify-center px-4 relative overflow-hidden font-sans select-none">
-        {/* Soft Pastel Ambient Glows */}
-        <div className="absolute top-1/4 left-1/3 -translate-x-1/2 w-[550px] h-[350px] bg-indigo-200/50 rounded-full blur-[140px] pointer-events-none"></div>
-        <div className="absolute bottom-1/4 right-1/3 w-[450px] h-[300px] bg-sky-200/50 rounded-full blur-[140px] pointer-events-none"></div>
+      <main className="min-h-screen bg-[#eef2f6] text-slate-950 flex items-center justify-center p-3 sm:p-6 font-sans">
+        <div className="relative w-full max-w-[1120px] min-h-[680px] overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.16)] sm:min-h-[720px] lg:grid lg:grid-cols-[1.08fr_0.92fr]">
+          <section className="relative hidden overflow-hidden bg-[#07111f] px-12 py-10 text-white lg:flex lg:flex-col">
+            <div className="absolute inset-0 opacity-90" style={{
+              backgroundImage:
+                'radial-gradient(circle at 18% 20%, rgba(34,211,238,0.18), transparent 24%), radial-gradient(circle at 82% 78%, rgba(99,102,241,0.16), transparent 28%), linear-gradient(135deg, #07111f 0%, #0b1728 100%)'
+            }}></div>
+            <div className="absolute -left-28 bottom-16 h-72 w-72 rounded-full border border-cyan-300/10"></div>
+            <div className="absolute -left-16 bottom-28 h-72 w-72 rounded-full border border-cyan-300/[0.07]"></div>
 
-        <div className="relative z-10 w-full max-w-md bg-white/95 border border-slate-200/90 rounded-3xl p-8 sm:p-10 backdrop-blur-2xl shadow-2xl shadow-slate-300/60">
-          <div className="text-center space-y-6">
-            <div className="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-center mx-auto shadow-md text-indigo-600">
-              <Lock className="w-7 h-7 animate-pulse text-indigo-600" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-2xl font-black tracking-wider text-slate-900 uppercase">ADMIN STUDIO</h2>
-              <p className="text-xs text-indigo-600 font-bold tracking-widest uppercase">PORTFOLIO CONTROL CENTER</p>
-            </div>
-            
-            <form onSubmit={handleLogin} className="space-y-4 pt-2">
-              <div className="relative">
-                <input
-                  type="password"
-                  placeholder="Enter passcode"
-                  aria-label="Passcode"
-                  autoComplete="current-password"
-                  value={passcode}
-                  onChange={(e) => setPasscode(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 rounded-2xl py-3.5 pl-5 pr-5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-all shadow-sm font-medium"
-                />
+            <div className="relative flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.07]">
+                <Command className="h-5 w-5 text-cyan-300" aria-hidden="true" />
               </div>
-              
-              {authError && (
-                <div className="flex items-center justify-center gap-2 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 py-2.5 rounded-xl">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                  <span>{authError}</span>
-                </div>
-              )}
+              <div>
+                <p className="text-sm font-bold tracking-[0.16em]">PORTFOLIO</p>
+                <p className="mt-0.5 text-[10px] font-semibold tracking-[0.24em] text-slate-400">ADMIN STUDIO</p>
+              </div>
+            </div>
 
-              <button
-                type="submit"
-                className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl text-xs font-black tracking-widest text-white bg-indigo-600 hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-500/25 active:scale-98 cursor-pointer uppercase"
-              >
-                <Unlock className="w-4 h-4" />
-                <span>UNLOCK DASHBOARD</span>
-              </button>
-            </form>
-          </div>
+            <div className="relative my-auto max-w-md py-16">
+              <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-cyan-300/15 bg-cyan-300/[0.07] px-3 py-1.5 text-[10px] font-bold tracking-[0.18em] text-cyan-200">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                SECURE WORKSPACE
+              </div>
+              <h1 className="text-5xl font-semibold leading-[1.08] tracking-[-0.04em]">
+                Shape your portfolio.
+              </h1>
+              <p className="mt-6 max-w-sm text-base leading-7 text-slate-300">
+                Update projects, experience, and personal content from one focused workspace.
+              </p>
+            </div>
+
+            <div className="relative flex items-center justify-between border-t border-white/[0.08] pt-6 text-[11px] font-medium text-slate-400">
+              <span>PORTFOLIO CONTROL CENTER</span>
+              <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> System ready</span>
+            </div>
+          </section>
+
+          <section className="relative flex min-h-[680px] items-center justify-center px-6 py-10 sm:min-h-[720px] sm:px-12 lg:px-14">
+            <div className="absolute right-6 top-6 flex items-center gap-2 text-[10px] font-bold tracking-[0.16em] text-slate-400 sm:right-8 sm:top-8">
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              PRIVATE ACCESS
+            </div>
+
+            <div className="w-full max-w-[390px]">
+              <div className="mb-10 flex items-center gap-3 lg:hidden">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#07111f] text-cyan-300">
+                  <Command className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-sm font-black tracking-[0.12em]">PORTFOLIO</p>
+                  <p className="mt-0.5 text-[9px] font-bold tracking-[0.18em] text-slate-400">ADMIN STUDIO</p>
+                </div>
+              </div>
+
+              <div className="mb-9">
+                <p className="mb-3 text-xs font-bold tracking-[0.18em] text-cyan-700">WELCOME BACK</p>
+                <h2 className="text-3xl font-semibold tracking-[-0.03em] text-slate-950 sm:text-[38px]">Sign in to continue</h2>
+                <p className="mt-3 text-sm leading-6 text-slate-500">Enter your credentials to open the admin workspace.</p>
+              </div>
+
+              <form onSubmit={handleLogin} className="space-y-5">
+                <div>
+                  <label htmlFor="admin-username" className="mb-2.5 block text-xs font-bold text-slate-700">Username</label>
+                  <div className="relative">
+                    <input
+                      id="admin-username"
+                      type="text"
+                      placeholder="Enter your username"
+                      autoComplete="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-4 px-4 text-sm font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-cyan-700 focus:bg-white focus:ring-4 focus:ring-cyan-700/10"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="admin-password" className="mb-2.5 block text-xs font-bold text-slate-700">Password</label>
+                  <div className="relative">
+                    <input
+                      id="admin-password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-4 pl-4 pr-12 text-sm font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-cyan-700 focus:bg-white focus:ring-4 focus:ring-cyan-700/10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(value => !value)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {authError && (
+                  <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-semibold leading-5 text-rose-700">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{authError}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={!username.trim() || !password.trim()}
+                  className="group flex w-full items-center justify-between rounded-xl bg-[#07111f] px-5 py-4 text-sm font-bold text-white shadow-[0_14px_30px_rgba(7,17,31,0.16)] transition hover:-translate-y-0.5 hover:bg-[#0b1a2e] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
+                >
+                  <span>UNLOCK DASHBOARD</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.08] transition group-hover:bg-cyan-300 group-hover:text-slate-950">
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
+                </button>
+              </form>
+
+              <div className="mt-8 flex items-center justify-center gap-2 text-[11px] font-medium text-slate-400">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                Encrypted session authentication
+              </div>
+            </div>
+          </section>
         </div>
-      </div>
+      </main>
     );
   }
 

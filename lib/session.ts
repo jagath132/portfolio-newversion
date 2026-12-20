@@ -16,13 +16,14 @@ function localDevelopment(req: Request) {
 }
 
 function config(req: Request) {
-  const passcode = process.env.ADMIN_PASSCODE;
+  const username = process.env.ADMIN_USERNAME || 'admin';
+  const password = process.env.ADMIN_PASSCODE;
   const secret = process.env.ADMIN_SESSION_SECRET;
   const minimumLength = localDevelopment(req) ? 4 : 12;
-  if (!passcode || passcode.length < minimumLength || !secret || secret.length < 32 || passcode === secret) {
+  if (!username.trim() || !password || password.length < minimumLength || !secret || secret.length < 32 || password === secret) {
     throw new HttpError(503, 'Admin sign-in is unavailable. Configure the admin credentials on the server.');
   }
-  return { passcode, secret };
+  return { username, password, secret };
 }
 
 function match(a: string, b: string) {
@@ -31,8 +32,8 @@ function match(a: string, b: string) {
 }
 
 function sign(req: Request, value: string) {
-  const { secret, passcode } = config(req);
-  return createHmac('sha256', secret).update(passcode).update('\n').update(value).digest('base64url');
+  const { secret, password } = config(req);
+  return createHmac('sha256', secret).update(password).update('\n').update(value).digest('base64url');
 }
 
 export function isAuthorized(req: Request) {
@@ -46,8 +47,11 @@ export function requireAdmin(req: Request) {
   if (!isAuthorized(req)) throw new HttpError(401, 'Sign in again to continue.');
 }
 
-export function createSession(req: Request, passcode: string) {
-  if (!match(passcode, config(req).passcode)) throw new HttpError(401, 'The passcode is incorrect.');
+export function createSession(req: Request, username: string, password: string) {
+  const credentials = config(req);
+  if (!match(username.trim(), credentials.username) || !match(password, credentials.password)) {
+    throw new HttpError(401, 'The username or password is incorrect.');
+  }
   const payload = Math.floor(Date.now() / 1000 + lifetime) + '.' + randomBytes(18).toString('base64url');
   return payload + '.' + sign(req, payload);
 }

@@ -13,11 +13,17 @@ export default endpoint(['GET', 'POST', 'DELETE'], async (req, res) => {
     json(res, 200, { authorized: false });
     return;
   }
-  const { passcode } = await body(req, 2048);
-  if (typeof passcode !== 'string' || passcode.length > 512) throw new HttpError(400, 'Enter a valid passcode.');
+  const credentials = await body(req, 2048);
+  const username = typeof credentials.username === 'string' ? credentials.username : 'admin';
+  const password = typeof credentials.password === 'string'
+    ? credentials.password
+    : typeof credentials.passcode === 'string'
+      ? credentials.passcode
+      : '';
+  if (!username.trim() || password.length > 512) throw new HttpError(400, 'Enter a valid username and password.');
   if (await isRateLimited('login', clientAddress(req), 8, 15 * 60)) {
     throw new HttpError(429, 'Too many sign-in attempts. Try again in 15 minutes.');
   }
-  res.setHeader('Set-Cookie', sessionCookie(req, createSession(req, passcode)));
+  res.setHeader('Set-Cookie', sessionCookie(req, createSession(req, username, password)));
   json(res, 200, { authorized: true });
 });

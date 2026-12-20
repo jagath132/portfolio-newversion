@@ -77,7 +77,8 @@ test('production startup, original portfolio and editor, contact feedback and sa
     assert.equal(await contact.getByLabel(/Message Details/i).inputValue(), 'Please preserve this draft.');
 
     await page.goto(origin + '/admin');
-    await page.getByLabel('Passcode').fill(passcode);
+    await page.getByLabel('Username').fill('admin');
+    await page.getByLabel('Password').fill(passcode);
     await page.getByRole('button', { name: 'UNLOCK DASHBOARD' }).click();
     const title = page.getByLabel('Professional Title');
     await title.fill('Published browser-test title');
