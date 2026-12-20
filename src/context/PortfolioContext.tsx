@@ -22,6 +22,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         const response = await fetch('/api/portfolio', {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]),
           cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' },
         });
         if (!response.ok) return;
         const published: unknown = await response.json();
@@ -35,6 +36,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       }
     }
     void refresh();
+    const publishTimer = window.setInterval(() => {
+      if (!pending) void refresh();
+    }, 10000);
     const updates = typeof BroadcastChannel === 'function' ? new BroadcastChannel(portfolioPublishChannel) : undefined;
     if (updates) updates.onmessage = () => void refresh();
     const refreshVisible = () => {
@@ -44,6 +48,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     window.addEventListener('focus', refreshVisible);
     return () => {
       window.clearTimeout(loadingTimeout);
+      window.clearInterval(publishTimer);
       pending?.abort();
       updates?.close();
       document.removeEventListener('visibilitychange', refreshVisible);
