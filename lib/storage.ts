@@ -54,11 +54,11 @@ async function readLocal(path: string): Promise<string | null> {
 }
 
 export async function readPortfolio(): Promise<PortfolioSnapshot> {
-  const raw = hasRedis()
+  const raw: unknown = hasRedis()
     ? await redis<string | null>('GET', key('published'))
     : process.env.VERCEL ? null : await readLocal(join(storageDir(), 'portfolio.json'));
   if (!raw) return initial;
-  const data: unknown = JSON.parse(raw);
+  const data: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (isSnapshot(data)) return data;
   if (isPortfolio(data)) return snapshot(data);
   throw new Error('Stored portfolio data failed validation.');
@@ -107,7 +107,7 @@ export async function isRateLimited(scope: string, identity: string, maximum: nu
   const identifier = key('limit:' + scope + ':' + hash(identity));
   if (hasRedis()) {
     const limiter = new Ratelimit({
-      redis: getRedisClient(),
+      redis: getRedisClient(true),
       limiter: Ratelimit.slidingWindow(maximum, `${seconds} s`),
       prefix: key('ratelimit'),
     });

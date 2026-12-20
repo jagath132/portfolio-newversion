@@ -5,7 +5,14 @@ import { isPortfolio, portfolioIssue } from '../src/data/schema.js';
 
 export default endpoint(['GET', 'POST'], async (req, res) => {
   if (req.method === 'GET') {
-    const { data, revision } = await readPortfolio();
+    let snapshot;
+    try {
+      snapshot = await readPortfolio();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown Redis error';
+      throw new HttpError(503, `Portfolio storage is unavailable: ${message}`);
+    }
+    const { data, revision } = snapshot;
     res.setHeader('ETag', '"' + revision + '"');
     res.setHeader('X-Portfolio-Revision', revision);
     json(res, 200, data);
