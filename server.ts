@@ -9,7 +9,7 @@ import image from './api/image';
 import { withPortfolioMetadata } from './lib/pageHtml';
 import { readPortfolio } from './lib/storage';
 
-dotenv.config();
+dotenv.config({ path: ['.env.local', '.env.vercel-admin.local', '.env'] });
 
 async function startServer() {
   const app = express();
