@@ -157,7 +157,8 @@ test('production startup, original portfolio and editor, contact feedback and sa
     await publicPage.close();
 
     await page.getByTitle('Sign Out').click();
-    await page.getByLabel('Passcode').waitFor();
+    await page.getByLabel('Username', { exact: true }).waitFor();
+    await page.getByLabel('Password', { exact: true }).waitFor();
     assert.deepEqual(browserErrors, []);
   } finally {
     await browser?.close();
