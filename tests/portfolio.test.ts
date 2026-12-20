@@ -77,6 +77,15 @@ test('API persists revisions and reports real delivery outcomes', async () => {
     const saved = await post('/api/portfolio', { data, revision }, cookie);
     assert.equal(saved.status, 200);
     assert.equal((await readPortfolio()).data.personalInfo.title, 'Updated title');
+
+    process.env.VERCEL = '1';
+    process.env.UPSTASH_REDIS_REST_URL = 'https://example.upstash.io';
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    const incompleteRedis = await post('/api/portfolio', { data, revision }, cookie);
+    assert.equal(incompleteRedis.status, 503);
+    assert.match((await incompleteRedis.json()).error, /UPSTASH_REDIS_REST_URL.*UPSTASH_REDIS_REST_TOKEN/);
+    delete process.env.VERCEL;
+    delete process.env.UPSTASH_REDIS_REST_URL;
     const refreshed = await get('/api/portfolio');
     const edited = await refreshed.json();
     assert.equal(edited.personalInfo.title, 'Updated title');

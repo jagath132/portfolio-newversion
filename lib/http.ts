@@ -24,7 +24,7 @@ export function endpoint(methods: string[], handler: Handler): Handler {
       if (error instanceof HttpError) {
         json(res, error.status, { error: error.message });
       } else {
-        console.error('API request failed:', error instanceof Error ? error.name : 'UnknownError');
+        console.error('API request failed:', error instanceof Error ? error.message : 'Unknown error');
         json(res, 503, { error: 'The service is temporarily unavailable. Please try again.' });
       }
     }
