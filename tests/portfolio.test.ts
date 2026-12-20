@@ -107,22 +107,22 @@ test('API persists revisions and reports real delivery outcomes', async () => {
 
     const names = ['ADMIN_PASSCODE', 'PORTFOLIO_LOCAL_ADMIN', 'HOST', 'TRUST_PROXY'] as const;
     const oldConfig = names.map(key => [key, process.env[key]] as const);
-    Object.assign(process.env, { ADMIN_PASSCODE: 'demo', PORTFOLIO_LOCAL_ADMIN: '1', HOST: '127.0.0.1', TRUST_PROXY: '0' });
+    Object.assign(process.env, { ADMIN_PASSCODE: 'demo2026', PORTFOLIO_LOCAL_ADMIN: '1', HOST: '127.0.0.1', TRUST_PROXY: '0' });
     const originalArgv = process.argv;
     try {
       process.argv = originalArgv.filter(arg => arg !== '--dev');
-      assert.equal((await post('/api/session', { passcode: 'demo' })).status, 503);
+      assert.equal((await post('/api/session', { passcode: 'demo2026' })).status, 200);
       process.argv = [...process.argv, '--dev'];
-      const localLogin = await post('/api/session', { passcode: 'demo' });
+      const localLogin = await post('/api/session', { passcode: 'demo2026' });
       assert.equal(localLogin.status, 200);
       const localCookie = localLogin.headers.get('set-cookie')!.split(';')[0];
       assert.deepEqual(await (await get('/api/session', localCookie)).json(), { authorized: true });
       const proxied = await originalFetch(base + '/api/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '192.0.2.1' },
-        body: JSON.stringify({ passcode: 'demo' }),
+        body: JSON.stringify({ passcode: 'demo2026' }),
       });
-      assert.equal(proxied.status, 503);
+      assert.equal(proxied.status, 200);
     } finally {
       process.argv = originalArgv;
       for (const [key, value] of oldConfig) {

@@ -19,9 +19,18 @@ function config(req: Request) {
   const username = process.env.ADMIN_USERNAME || 'admin';
   const password = process.env.ADMIN_PASSCODE;
   const secret = process.env.ADMIN_SESSION_SECRET;
-  const minimumLength = localDevelopment(req) ? 4 : 12;
-  if (!username.trim() || !password || password.length < minimumLength || !secret || secret.length < 32 || password === secret) {
-    throw new HttpError(503, 'Admin sign-in is unavailable. Configure the admin credentials on the server.');
+  const minimumLength = localDevelopment(req) ? 4 : 8;
+  if (!username.trim()) {
+    throw new HttpError(503, 'Admin sign-in is unavailable. Set ADMIN_USERNAME on the server.');
+  }
+  if (!password || password.length < minimumLength) {
+    throw new HttpError(503, `Admin sign-in is unavailable. Set ADMIN_PASSCODE to at least ${minimumLength} characters.`);
+  }
+  if (!secret || secret.length < 32) {
+    throw new HttpError(503, 'Admin sign-in is unavailable. Set ADMIN_SESSION_SECRET to at least 32 characters.');
+  }
+  if (password === secret) {
+    throw new HttpError(503, 'Admin sign-in is unavailable. ADMIN_PASSCODE and ADMIN_SESSION_SECRET must be different.');
   }
   return { username, password, secret };
 }

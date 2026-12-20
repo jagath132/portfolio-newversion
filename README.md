@@ -14,7 +14,7 @@ npm run dev
 
 On Windows PowerShell, use **Copy-Item .env.example .env** for the copy step. The public site is at **http://127.0.0.1:3000/** and the editor is at **http://127.0.0.1:3000/admin**. npm scripts can be run as **npm.cmd** if PowerShell blocks its npm script shim.
 
-Set a unique **ADMIN_PASSCODE** (at least 12 characters) and a separate **ADMIN_SESSION_SECRET** (at least 32 characters). Generate each value independently, for example with **node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"**. The settings are needed for editor sign-in. The seed is served automatically in development and before the first publish.
+Set a unique **ADMIN_PASSCODE** (at least 8 characters) and a separate **ADMIN_SESSION_SECRET** (at least 32 characters). Generate each value independently, for example with **node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"**. The settings are needed for editor sign-in. The seed is served automatically in development and before the first publish.
 
 For a loopback-only development server, `PORTFOLIO_LOCAL_ADMIN=1` in the local `.env` allows a passcode of four or more characters. The session secret still requires at least 32 characters.
 
@@ -33,7 +33,7 @@ Use the repository root (`./`) and the Vite preset for both projects so each inc
 
 Keep the build command and output directory out of the shared `vercel.json`. Values there override both dashboards. The shared install command is `npm ci --include=dev`. With Vite defaults, `vercel-build` builds the public site into `dist`. The separate `vercel-admin.json` is for CLI deployments using `vercel --local-config vercel-admin.json`.
 
-Set `ADMIN_PASSCODE` (12 or more characters) and a separate random `ADMIN_SESSION_SECRET` (32 or more characters) on the admin project. Use the same Upstash database and `PORTFOLIO_STORAGE_PREFIX` (default `portfolio`) for both projects. Deploy both from the updated commit. The editor opens at the root of the admin domain.
+Set `ADMIN_PASSCODE` (8 or more characters) and a separate random `ADMIN_SESSION_SECRET` (32 or more characters) on the admin project. Use the same Upstash database and `PORTFOLIO_STORAGE_PREFIX` (default `portfolio`) for both projects. Deploy both from the updated commit. The editor opens at the root of the admin domain.
 
 Set `PUBLIC_SITE_URL` to the portfolio origin for canonical URLs, social previews and a sitemap. The standalone editor uses this URL for **View published site** and defaults to `https://jagathrdev.vercel.app`. Rebuild the public site with updated seed data when changing previews for crawlers.
 
