@@ -6,6 +6,40 @@ import { visibleHref } from '../data/siteSettings';
 import { SectionHeading } from './PortfolioSection';
 
 const initialForm = { name: '', email: '', subject: '', message: '' };
+const deliveryError = 'We could not confirm delivery. Your draft is still here. Please try again.';
+
+async function submitContact(form: typeof initialForm, website: FormDataEntryValue | null) {
+  const name = form.name.trim();
+  const email = form.email.trim();
+  const message = form.message.trim();
+  const response = await fetch('/api/contact', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ name, email, message, subject: form.subject, website: website ?? '' }),
+    signal: AbortSignal.timeout(18000),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) return typeof result?.error === 'string' ? result.error : deliveryError;
+  if (result?.success === true) return null;
+  if (result?.provider !== 'web3forms' || !result.accessKey || !result.subject) return deliveryError;
+
+  const payload = new FormData();
+  payload.set('access_key', result.accessKey);
+  payload.set('name', name);
+  payload.set('email', email);
+  payload.set('replyto', email);
+  payload.set('subject', result.subject);
+  payload.set('message', message);
+  const delivery = await fetch('https://api.web3forms.com/submit', {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    body: payload,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (delivery.status === 429) return 'Too many messages. Your draft is still here. Please try again later.';
+  const receipt = await delivery.json().catch(() => null);
+  return delivery.ok && receipt?.success === true ? null : deliveryError;
+}
 
 export function ContactSection() {
   const { site } = usePortfolio();
@@ -44,28 +78,22 @@ export function ContactSection() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const website = new FormData(event.currentTarget).get('botcheck') ?? '';
+    const website = new FormData(event.currentTarget).get('botcheck');
     setSubmitting(true);
     setSubmittedMessage(null);
     setErrorMessage(null);
 
     try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, subject, website }),
-        signal: AbortSignal.timeout(18000),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok || result?.success !== true) {
-        setErrorMessage(result?.error || 'Failed to send message. Please try again.');
+      const error = await submitContact({ ...formData, subject }, website);
+      if (error !== null) {
+        setErrorMessage(error);
         return;
       }
       setSubmittedMessage(settings.successMessage.replace(/\{(name|subject)\}/g, (_, token: string) =>
         token === 'name' ? formData.name : subject));
       setFormData(initialForm);
     } catch {
-      setErrorMessage('Failed to send message. Please try again.');
+      setErrorMessage(deliveryError);
     } finally {
       setSubmitting(false);
     }

@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto';
 
 function trimmed(value: unknown) { return typeof value === 'string' ? value.trim() : ''; }
 
+const web3FormsId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
 export default endpoint(['POST'], async (req, res) => {
   sameOrigin(req);
   const input = await body(req, 24_000);
@@ -23,37 +25,47 @@ export default endpoint(['POST'], async (req, res) => {
   if (!site.sections.contact.visible || site.contact.mode !== 'form') {
     throw new HttpError(403, 'The contact form is closed.');
   }
-  const resend = process.env.RESEND_API_KEY;
-  const from = process.env.CONTACT_FROM_EMAIL;
-  const to = process.env.CONTACT_TO_EMAIL;
-  const accessKey = process.env.WEB3FORMS_ACCESS_KEY;
-  if (resend ? !from || !to : !accessKey) throw new HttpError(503, 'Message delivery is temporarily unavailable.');
+  const resend = trimmed(process.env.RESEND_API_KEY);
+  const from = trimmed(process.env.CONTACT_FROM_EMAIL);
+  const to = trimmed(process.env.CONTACT_TO_EMAIL);
+  const accessKey = trimmed(process.env.WEB3FORMS_ACCESS_KEY);
+  if (resend ? !from || !to : !web3FormsId.test(accessKey)) {
+    throw new HttpError(503, 'Message delivery is temporarily unavailable.');
+  }
   if (await isRateLimited('contact', clientAddress(req), 5, 10 * 60)) {
     throw new HttpError(429, 'Too many messages. Please try again in 10 minutes.');
   }
 
+  const title = 'Portfolio inquiry: ' + subject;
+  if (!resend) {
+    // Web3Forms expects a browser submission. Its public form ID is not a delivery receipt.
+    json(res, 200, { provider: 'web3forms', accessKey, subject: title });
+    return;
+  }
+
   try {
-    const title = 'Portfolio inquiry: ' + subject;
-    const payload = resend
-      ? { from, to: [to], reply_to: email, subject: title, text: name + ' <' + email + '>\n\n' + message }
-      : { access_key: accessKey, name, email, replyto: email, subject: title, message };
-    const content = JSON.stringify(payload);
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
-    if (resend) {
-      headers.Authorization = 'Bearer ' + resend;
-      headers['Idempotency-Key'] = 'portfolio/' + createHash('sha256').update(content).digest('hex');
-    }
-    const response = await fetch(resend ? 'https://api.resend.com/emails' : 'https://api.web3forms.com/submit', {
-      method: 'POST', headers, body: content,
+    const content = JSON.stringify({
+      from, to: [to], reply_to: email, subject: title, text: name + ' <' + email + '>\n\n' + message,
+    });
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + resend,
+        'Idempotency-Key': 'portfolio/' + createHash('sha256').update(content).digest('hex'),
+      },
+      body: content,
       signal: AbortSignal.timeout(8000),
     });
-    const result = await response.json();
-    if (response.ok && (resend ? typeof result.id === 'string' : result.success === true)) {
+    const result = await response.json().catch(() => null);
+    if (response.ok && typeof result?.id === 'string' && result.id) {
       json(res, 200, { success: true });
       return;
     }
-  } catch {
-    // The visitor can retry and their form contents stay intact.
+    console.error('Resend did not confirm the contact message', response.status);
+  } catch (error) {
+    console.error('Resend request failed', error instanceof Error ? error.name : 'UnknownError');
   }
   throw new HttpError(502, 'The message could not be sent. Your draft is still here. Please try again.');
 });

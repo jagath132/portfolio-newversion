@@ -41,7 +41,9 @@ For Vercel publishing, set **UPSTASH_REDIS_REST_URL** and **UPSTASH_REDIS_REST_T
 
 ## Contact and portfolio content
 
-For server-side email, set **RESEND_API_KEY**, **CONTACT_FROM_EMAIL** on a verified sender domain, and **CONTACT_TO_EMAIL** for the destination inbox. You can also configure **WEB3FORMS_ACCESS_KEY** if Web3Forms has enabled server-side requests for your hosting environment. Test the form against the real inbox after configuration. [Resend sending API](https://resend.com/docs/api-reference/emails/send-email) · [Web3Forms server-side requirements](https://docs.web3forms.com/getting-started/troubleshooting)
+Set `WEB3FORMS_ACCESS_KEY` on the public portfolio project and redeploy. The contact API checks the form settings, input, honeypot and rate limit, then returns the [public Web3Forms form ID](https://docs.web3forms.com/getting-started/faq). The [browser submits directly to Web3Forms](https://docs.web3forms.com/getting-started/troubleshooting). The form keeps the draft until the provider confirms acceptance.
+
+For [Resend](https://resend.com/docs/api-reference/emails/send-email), set `RESEND_API_KEY`, `CONTACT_FROM_EMAIL` on a verified sender domain, and `CONTACT_TO_EMAIL` for the destination inbox. These values stay on the server. If `RESEND_API_KEY` is set, the API uses Resend exclusively to avoid duplicate messages.
 
 The portfolio shows project details in a modal. Existing project URLs open the corresponding modal. Update the profile and project details in the admin dashboard, including links and image URLs. To regenerate the PDF available at **/jagath-r-resume.pdf**, install Chromium with **npx playwright install chromium** and run **npm run build:resume**.
 
