@@ -63,6 +63,7 @@ test('API persists revisions and reports real delivery outcomes', async () => {
   try {
     const published = await get('/api/portfolio');
     const current = await published.json();
+    assert.equal(published.headers.get('x-portfolio-revision'), published.headers.get('etag')?.slice(1, -1));
     assert.equal(current.personalInfo.name, portfolioSeed.personalInfo.name);
     const revision = published.headers.get('ETag')!.slice(1, -1);
     const data = { ...current, personalInfo: { ...current.personalInfo, title: 'Updated title' }, site: structuredClone(defaultSiteSettings) };

@@ -7,6 +7,7 @@ export default endpoint(['GET', 'POST'], async (req, res) => {
   if (req.method === 'GET') {
     const { data, revision } = await readPortfolio();
     res.setHeader('ETag', '"' + revision + '"');
+    res.setHeader('X-Portfolio-Revision', revision);
     json(res, 200, data);
     return;
   }

@@ -64,8 +64,12 @@ const publishedSite = new URL(import.meta.env.VITE_PUBLIC_SITE_URL || '/', windo
 async function loadPublishedPortfolio(signal: AbortSignal) {
   const response = await fetch('/api/portfolio', { signal });
   const data: unknown = await response.json();
-  const revision = response.headers.get('ETag')?.match(/^"([\da-f]{64})"$/)?.[1];
-  if (!response.ok || !revision || !isPortfolio(data)) throw new Error('Failed to load portfolio data.');
+  const etagRevision = response.headers.get('ETag')?.match(/^"([\da-f]{64})"$/)?.[1];
+  const headerRevision = response.headers.get('X-Portfolio-Revision')?.match(/^[\da-f]{64}$/)?.[0];
+  const revision = etagRevision || headerRevision;
+  if (!response.ok) throw new Error(requestError(data, 'Failed to load portfolio data.'));
+  if (!revision) throw new Error('Failed to read the portfolio revision.');
+  if (!isPortfolio(data)) throw new Error('The published portfolio data is invalid.');
   return { data, revision };
 }
 
